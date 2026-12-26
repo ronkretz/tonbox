@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Tonbox">
 <title>Tonbox</title>
@@ -76,7 +77,7 @@ svg{display:block;flex:none}
 .pill:hover{border-color:#fff;transform:scale(1.03)}
 
 .rows{padding:0 16px}
-.row{display:grid;grid-template-columns:32px 40px minmax(0,1fr) minmax(0,.6fr) 56px 36px;align-items:center;gap:14px;padding:6px 12px;border-radius:6px;cursor:pointer;user-select:none}
+.row{display:grid;grid-template-columns:32px 40px minmax(0,1fr) minmax(0,.6fr) 32px 56px 36px;align-items:center;gap:14px;padding:6px 12px;border-radius:6px;cursor:pointer;user-select:none}
 .row:hover{background:var(--hover)}
 .row .num{color:var(--muted);text-align:right;font-size:15px;font-variant-numeric:tabular-nums;display:flex;justify-content:flex-end}
 .row .t{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -183,6 +184,16 @@ dialog input:focus{border-color:#fff}
 .drop{position:fixed;inset:0;z-index:80;background:rgba(30,215,96,.18);border:4px dashed var(--accent);display:none;place-items:center;font-size:26px;font-weight:800;pointer-events:none}
 .drop.show{display:grid}
 .tabs{display:none}
+.js-sleep.on::after{display:none}
+.fav{color:var(--muted);width:32px;height:32px;border-radius:50%;display:grid;place-items:center;opacity:0}
+.row:hover .fav,.fav.on,.fav:focus-visible{opacity:1}
+.fav:hover{color:#fff}
+.fav.on,.ic.fav-on{color:var(--accent)}
+.ic.fav-on::after{display:none}
+.np-meta{display:flex;align-items:center;gap:12px}
+.np-meta > div{min-width:0;flex:1}
+.np-meta .ic{width:44px;height:44px}
+.sleep-badge{position:absolute;bottom:-2px;left:50%;transform:translateX(-50%);font-size:9px;font-weight:800;color:var(--accent);white-space:nowrap}
 .dlg-hint{color:var(--muted);font-size:14px;line-height:1.45;margin:-6px 0 14px}
 .dlg-hint:empty{display:none}
 .sync-side{display:flex;align-items:center;gap:10px;margin:4px 16px 0;padding:10px 12px;border-radius:8px;color:var(--muted);font-size:14px;font-weight:600;text-align:left}
@@ -208,7 +219,8 @@ dialog input:focus{border-color:#fff}
   .search{order:5;margin-left:0;width:100%}
   .search input{width:100%}
   .rows{padding:0 6px}
-  .row{grid-template-columns:44px minmax(0,1fr) 36px;gap:12px;padding:6px 10px}
+  .row{grid-template-columns:44px minmax(0,1fr) 28px 36px;gap:10px;padding:6px 10px}
+  .p-left .js-favcur{display:none}
   .row .num,.row .album,.row .dur{display:none}
   .row .thumb{width:44px;height:44px}
   .grid{grid-template-columns:repeat(2,1fr);padding:8px 18px 30px;gap:12px}
@@ -232,6 +244,7 @@ dialog input:focus{border-color:#fff}
 <aside class="side">
   <div class="brand"><span class="logo" data-ico="note" data-size="18"></span>Tonbox</div>
   <button class="nav-item" data-view="all"><span data-ico="note"></span>Alle Songs</button>
+  <button class="nav-item" data-view="fav"><span data-ico="heart"></span>Lieblingssongs</button>
   <button class="nav-item" data-view="playlists"><span data-ico="list"></span>Alle Playlists</button>
   <div class="lib-head"><span>Deine Playlists</span><button class="js-newpl" aria-label="Neue Playlist" data-ico="plus" data-size="18"></button></div>
   <div class="pl-list" id="plList"></div>
@@ -245,6 +258,7 @@ dialog input:focus{border-color:#fff}
   <div class="p-left">
     <button class="p-cover js-cover js-open" aria-label="Player öffnen"></button>
     <div class="p-meta js-open"><div class="p-title js-title">Nichts läuft</div><div class="p-artist js-artist">Lade Songs hoch, um loszulegen</div></div>
+    <button class="ic js-favcur" aria-label="Lieblingssong"></button>
     <button class="p-mplay js-play" aria-label="Abspielen"></button>
   </div>
   <div class="p-center">
@@ -258,6 +272,7 @@ dialog input:focus{border-color:#fff}
     <div class="bar"><span class="time js-cur">0:00</span><input type="range" class="seek js-seek" min="0" max="1000" value="0" aria-label="Position im Song"><span class="time js-dur">0:00</span></div>
   </div>
   <div class="p-right">
+    <button class="ic js-sleep" aria-label="Schlaf-Timer"></button>
     <button class="ic js-mute" aria-label="Stumm"></button>
     <input type="range" class="seek vol" id="vol" min="0" max="100" value="80" aria-label="Lautstärke">
     <button class="ic js-open" aria-label="Vollbild" data-ico="expand" data-size="18"></button>
@@ -273,9 +288,9 @@ dialog input:focus{border-color:#fff}
 </nav>
 
 <section class="np" id="np" hidden>
-  <div class="np-top"><button class="ic js-close" aria-label="Schliessen" data-ico="down"></button><span>Läuft gerade</span><span style="width:36px"></span></div>
+  <div class="np-top"><button class="ic js-close" aria-label="Schliessen" data-ico="down"></button><span>Läuft gerade</span><button class="ic js-sleep" aria-label="Schlaf-Timer"></button></div>
   <div class="np-art js-bigcover"></div>
-  <div class="np-meta"><div class="np-title js-title"></div><div class="np-artist js-artist"></div></div>
+  <div class="np-meta"><div><div class="np-title js-title"></div><div class="np-artist js-artist"></div></div><button class="ic js-favcur" aria-label="Lieblingssong"></button></div>
   <div class="np-bar"><input type="range" class="seek js-seek" min="0" max="1000" value="0" aria-label="Position im Song"><div class="np-times"><span class="js-cur">0:00</span><span class="js-dur">0:00</span></div></div>
   <div class="np-ctrls">
     <button class="ic js-shuffle" aria-label="Zufallswiedergabe" data-ico="shuffle" data-size="22"></button>
@@ -333,6 +348,12 @@ const I = {
   cloud:'<path d="M17.5 19a4.5 4.5 0 1 0-1.4-8.8A6 6 0 0 0 4.5 12.5 3.5 3.5 0 0 0 6 19z"/>',
   cloudok:'<path d="M17.5 19a4.5 4.5 0 1 0-1.4-8.8A6 6 0 0 0 4.5 12.5 3.5 3.5 0 0 0 6 19z"/><path d="m9 14.5 2 2 4-4"/>',
   cloudoff:'<path d="M17.5 19a4.5 4.5 0 1 0-1.4-8.8A6 6 0 0 0 4.5 12.5 3.5 3.5 0 0 0 6 19z"/><path d="M3 3l18 18"/>',
+  heart:'<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/>',
+  heartfill:'<path fill="currentColor" d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/>',
+  moon:'<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
+  queue:'<path d="M3 6h12M3 12h12M3 18h7M17 14v6M14 17h6"/>',
+  download:'<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>',
+  info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',
   image:'<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/>',
 };
 const svg = (n, s = 24) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n]}</svg>`;
@@ -543,6 +564,100 @@ function playlistImageMenu(btn, pl){
     { label: 'Bild entfernen', icon: 'trash', danger: true, run: () => removePlaylistImage(pl) },
   ]);
 }
+// ---------- Songs bearbeiten ----------
+async function saveSong(s){
+  s.updated = Date.now(); s.dirty = true;
+  await put('songs', s);
+  if (cloudOn() && s.synced) pushSong(s).then(() => setSync('ok')).catch(() => setSync('err'));
+  render();
+}
+async function toggleFav(id){
+  const s = songMap.get(id); if (!s) return;
+  s.fav = !s.fav; await saveSong(s);
+  toast(s.fav ? '❤️ Zu Lieblingssongs hinzugefügt' : 'Aus Lieblingssongs entfernt');
+}
+async function editSong(id){
+  const s = songMap.get(id);
+  const title = await ask('Titel ändern', s.title, { placeholder: 'Titel' }); if (!title) return;
+  const artist = await ask('Interpret ändern', s.artist, { placeholder: 'Interpret', hint: 'Wer singt oder spielt den Song?' }); if (!artist) return;
+  s.title = title; s.artist = artist; await saveSong(s); setMediaSession();
+}
+function dropCoverURL(id){ if (coverURLs.has(id)) { URL.revokeObjectURL(coverURLs.get(id)); coverURLs.delete(id); } }
+async function setSongImage(id){
+  const s = songMap.get(id); const f = await pickImage(); if (!f) return;
+  try { s.cover = await squareImage(f); } catch (e) { return toast('Dieses Bild kann ich nicht öffnen'); }
+  dropCoverURL(id); s.coverV = Date.now(); s.coverDirty = true;
+  await saveSong(s); setMediaSession(); toast('Bild gespeichert ✓');
+}
+async function removeSongImage(id){
+  const s = songMap.get(id); s.cover = null; dropCoverURL(id); s.coverV = Date.now(); s.coverDirty = true;
+  await saveSong(s);
+}
+function playNext(id){
+  if (!state.current) return startPlay([id], id, null);
+  if (id === state.current) return toast('Läuft schon gerade');
+  const i = state.queue.indexOf(id);
+  if (i > -1) { state.queue.splice(i, 1); if (i < state.pos) state.pos--; }
+  state.queue.splice(state.pos + 1, 0, id);
+  if (!state.base.includes(id)) state.base.push(id);
+  toast('Wird als Nächstes gespielt ▶');
+}
+
+// ---------- Schlaf-Timer ----------
+let sleepAt = 0, sleepEnd = false;
+function sleepMenu(btn){
+  const set = min => { sleepEnd = false; sleepAt = min ? Date.now() + min * 60000 : 0; updateSleep(); toast(min ? `😴 Musik stoppt in ${min} Minuten` : 'Schlaf-Timer aus'); };
+  const left = sleepAt ? ` – noch ${Math.ceil((sleepAt - Date.now()) / 60000)} Min.` : sleepEnd ? ' – nach diesem Song' : '';
+  openMenu(btn, [
+    { head: 'Schlaf-Timer' + left },
+    ...[5, 15, 30, 45, 60].map(m => ({ label: m + ' Minuten', icon: 'moon', run: () => set(m) })),
+    { label: 'Am Ende dieses Songs', icon: 'moon', run: () => { sleepAt = 0; sleepEnd = true; updateSleep(); toast('😴 Musik stoppt nach diesem Song'); } },
+    ...(sleepAt || sleepEnd ? [{ sep: true }, { label: 'Timer ausschalten', icon: 'minus', run: () => set(0) }] : []),
+  ]);
+}
+function updateSleep(){
+  const left = sleepAt ? Math.max(1, Math.ceil((sleepAt - Date.now()) / 60000)) : 0;
+  $$('.js-sleep').forEach(b => {
+    b.classList.toggle('on', !!(sleepAt || sleepEnd));
+    b.innerHTML = svg('moon', 18) + (sleepAt ? `<span class="sleep-badge">${left}′</span>` : '');
+  });
+}
+function goodNight(){
+  const v0 = audio.volume; let step = 0;
+  const t = setInterval(() => {   // langsam leiser werden
+    audio.volume = Math.max(0, v0 * (1 - ++step / 20));
+    if (step >= 20) { clearInterval(t); audio.pause(); audio.volume = v0; }
+  }, 150);
+  toast('😴 Gute Nacht!');
+}
+setInterval(() => {
+  if (!sleepAt) return;
+  if (Date.now() >= sleepAt) { sleepAt = 0; goodNight(); }
+  updateSleep();
+}, 5000);
+
+// ---------- Weiterhören, wo du aufgehört hast ----------
+let resumeAt = 0, lastSave = 0;
+function saveSession(){
+  if (!state.current) return localStorage.removeItem('tonbox-session');
+  localStorage.setItem('tonbox-session', JSON.stringify({ base: state.base, queue: state.queue, pos: state.pos, ctx: state.ctx, t: audio.src ? audio.currentTime : resumeAt }));
+}
+function restoreSession(){
+  try {
+    const d = JSON.parse(localStorage.getItem('tonbox-session') || 'null');
+    if (!d || !songMap.has(d.queue[d.pos])) return;
+    const cur = d.queue[d.pos], ok = id => songMap.has(id);
+    state.queue = d.queue.filter(ok); state.base = d.base.filter(ok); state.ctx = d.ctx;
+    state.pos = state.queue.indexOf(cur); state.current = cur; resumeAt = d.t || 0;
+    const s = songMap.get(cur), p = s.duration ? Math.min(100, resumeAt / s.duration * 100) : 0;
+    $$('.js-seek').forEach(r => { r.value = p * 10; r.style.setProperty('--p', p + '%'); });
+    $('.js-line').style.width = p + '%';
+    $$('.js-cur').forEach(e => e.textContent = fmt(resumeAt));
+    $$('.js-dur').forEach(e => e.textContent = fmt(s.duration));
+    updatePlayer(); renderRows(); setMediaSession();
+  } catch (e) {}
+}
+
 async function deletePlaylist(pl){
   if (!confirm(`Playlist «${pl.name}» löschen? (Die Songs bleiben erhalten.)`)) return;
   if (cloudOn() && pl.synced) {
@@ -592,7 +707,7 @@ function startPlay(ids, startId, ctx){
   state.pos = startId ? state.queue.indexOf(startId) : 0;
   loadAndPlay();
 }
-async function loadAndPlay(){
+async function loadAndPlay(startAt = 0){
   const id = state.queue[state.pos];
   if (!id) return;
   const ticket = ++loadTicket;
@@ -607,7 +722,8 @@ async function loadAndPlay(){
   }
   if (fileURL) URL.revokeObjectURL(fileURL);
   fileURL = URL.createObjectURL(rec.blob);
-  audio.src = fileURL;
+  audio.src = fileURL; resumeAt = 0;
+  if (startAt) audio.addEventListener('loadedmetadata', () => { audio.currentTime = startAt; }, { once: true });
   state.current = id;
   audio.play().catch(() => {});
   updatePlayer(); renderRows(); setMediaSession();
@@ -630,6 +746,7 @@ function download(id){
 }
 function togglePlay(){
   if (!state.current) { const all = sortedAll().map(s => s.id); return startPlay(all, null, 'all'); }
+  if (!audio.getAttribute('src')) return loadAndPlay(resumeAt);   // nach Neustart: dort weitermachen
   audio.paused ? audio.play() : audio.pause();
 }
 function next(auto){
@@ -663,10 +780,15 @@ function toggleRepeat(){
   toast({ off: 'Wiederholen aus', all: 'Alle wiederholen', one: 'Diesen Song wiederholen' }[state.repeat]);
 }
 
-audio.addEventListener('ended', () => next(true));
+audio.addEventListener('ended', () => {
+  if (sleepEnd) { sleepEnd = false; updateSleep(); return toast('😴 Gute Nacht!'); }
+  next(true);
+});
 audio.addEventListener('play', () => { updatePlayer(); renderRows(); });
 audio.addEventListener('pause', () => { updatePlayer(); renderRows(); });
 audio.addEventListener('loadedmetadata', updateTime);
+audio.addEventListener('timeupdate', () => { if (Date.now() - lastSave > 5000) { lastSave = Date.now(); saveSession(); } });
+audio.addEventListener('pause', saveSession);
 let dragging = false;
 audio.addEventListener('timeupdate', () => { if (!dragging) updateTime(); });
 function updateTime(){
@@ -713,6 +835,10 @@ function updatePlayer(){
     b.setAttribute('aria-label', playing ? 'Pause' : 'Abspielen');
   });
   $$('.js-shuffle').forEach(b => b.classList.toggle('on', state.shuffle));
+  $$('.js-favcur').forEach(b => {
+    b.innerHTML = svg(s && s.fav ? 'heartfill' : 'heart', b.closest('.np') ? 24 : 18);
+    b.classList.toggle('fav-on', !!(s && s.fav)); b.style.visibility = s ? '' : 'hidden';
+  });
   $$('.js-repeat').forEach(b => {
     b.classList.toggle('on', state.repeat !== 'off');
     b.innerHTML = svg('repeat', b.closest('.np') ? 22 : 18) + (state.repeat === 'one' ? '<span class="badge">1</span>' : '');
@@ -743,9 +869,11 @@ if ('mediaSession' in navigator) {
 let view = { type: 'all' }, query = '';
 const viewKey = () => view.type === 'pl' ? 'pl:' + view.id : view.type;
 const sortedAll = () => songs.slice().sort((a, b) => b.added - a.added);
+const songsN = n => n + (n === 1 ? ' Song' : ' Songs');
 function currentList(){
   if (view.type === 'pl') { const pl = playlists.find(p => p.id === view.id); return pl ? pl.songIds.map(id => songMap.get(id)).filter(Boolean) : []; }
   let list = sortedAll();
+  if (view.type === 'fav') return list.filter(s => s.fav);
   if (query) { const q = query.toLowerCase(); list = list.filter(s => `${s.title} ${s.artist} ${s.album}`.toLowerCase().includes(q)); }
   return list;
 }
@@ -760,7 +888,7 @@ function renderSide(){
   $('#plList').innerHTML = playlists.length
     ? playlists.map(p => `<button class="pl-item ${view.type === 'pl' && view.id === p.id ? 'active' : ''}" data-pl="${p.id}">
         <div style="width:44px;height:44px;border-radius:4px;overflow:hidden;flex:none">${playlistArt(p, 20)}</div>
-        <div><div class="n">${esc(p.name)}</div><div class="c">Playlist · ${p.songIds.filter(id => songMap.has(id)).length} Songs</div></div></button>`).join('')
+        <div><div class="n">${esc(p.name)}</div><div class="c">Playlist · ${songsN(p.songIds.filter(id => songMap.has(id)).length)}</div></div></button>`).join('')
     : `<p class="side-empty">Noch keine Playlists.<br>Klick auf <b>+</b>, um eine zu erstellen.</p>`;
 }
 function renderMain(){
@@ -772,7 +900,8 @@ function renderMain(){
       <header class="hero"><div class="hero-art"><div class="ph" style="--h:260">${svg('list', 72)}</div></div>
         <div><p class="eyebrow">Bibliothek</p><h1>Playlists</h1><p class="meta">${playlists.length} Playlist${playlists.length === 1 ? '' : 's'}</p></div></header>
       <div class="body"><div class="actions"></div><div class="grid">
-        ${playlists.map(p => `<button class="card" data-pl="${p.id}"><div class="art">${playlistArt(p)}</div><div class="n">${esc(p.name)}</div><div class="c">${p.songIds.filter(id => songMap.has(id)).length} Songs</div></button>`).join('')}
+        <button class="card" data-view="fav"><div class="art"><div class="ph" style="--h:330">${svg('heartfill', 64)}</div></div><div class="n">Lieblingssongs</div><div class="c">${songsN(songs.filter(s => s.fav).length)}</div></button>
+        ${playlists.map(p => `<button class="card" data-pl="${p.id}"><div class="art">${playlistArt(p)}</div><div class="n">${esc(p.name)}</div><div class="c">${songsN(p.songIds.filter(id => songMap.has(id)).length)}</div></button>`).join('')}
         <button class="card new js-newpl"><div class="art">${svg('plus', 48)}</div><div class="n">Neue Playlist</div><div class="c">Erstellen</div></button>
       </div></div>`;
     return;
@@ -780,13 +909,14 @@ function renderMain(){
   const pl = view.type === 'pl' ? playlists.find(p => p.id === view.id) : null;
   if (view.type === 'pl' && !pl) { view = { type: 'all' }; return renderMain(); }
   const full = pl ? currentList() : sortedAll();
-  const h = pl ? hue(pl.name) : 140;
+  const isFav = view.type === 'fav';
+  const h = pl ? hue(pl.name) : isFav ? 330 : 140;
   m.style.setProperty('--h', h);
   m.innerHTML = `
     <header class="hero">
       ${pl ? `<button class="hero-art pick js-plimg" aria-label="Bild für Playlist wählen">${playlistArt(pl)}</button>`
-           : `<div class="hero-art"><div class="ph" style="--h:140">${svg('note', 72)}</div></div>`}
-      <div><p class="eyebrow">${pl ? 'Playlist' : 'Deine Musik'}</p><h1>${pl ? esc(pl.name) : 'Alle Songs'}</h1>
+           : `<div class="hero-art"><div class="ph" style="--h:${h}">${svg(isFav ? 'heartfill' : 'note', 72)}</div></div>`}
+      <div><p class="eyebrow">${pl ? 'Playlist' : 'Deine Musik'}</p><h1>${pl ? esc(pl.name) : isFav ? 'Lieblingssongs' : 'Alle Songs'}</h1>
       <p class="meta">${full.length} Song${full.length === 1 ? '' : 's'}${full.length ? ', ' + totalTime(full) : ''}</p></div>
     </header>
     <div class="body">
@@ -794,7 +924,7 @@ function renderMain(){
         <button class="big-play js-listplay" aria-label="Abspielen" ${full.length ? '' : 'disabled'}></button>
         <button class="ic js-listshuffle" aria-label="Zufällig abspielen">${svg('shuffle', 26)}</button>
         ${pl ? `<button class="ic js-plimg" aria-label="Playlist-Bild">${svg('image', 22)}</button><button class="ic js-rename" aria-label="Umbenennen">${svg('edit', 22)}</button><button class="ic js-delpl" aria-label="Playlist löschen">${svg('trash', 22)}</button>`
-             : `<button class="pill js-upload">${svg('plus', 16)}Songs</button>
+             : isFav ? '' : `<button class="pill js-upload">${svg('plus', 16)}Songs</button>
                 ${songs.length ? `<label class="search">${svg('search', 18)}<input id="q" placeholder="Suchen …" value="${esc(query)}" autocomplete="off"></label>` : ''}`}
       </div>
       <div class="rows" id="rows"></div>
@@ -809,6 +939,8 @@ function renderRows(){
   if (!list.length) {
     if (view.type === 'all' && !songs.length)
       rows.innerHTML = `<button class="empty js-upload"><span class="logo">${svg('plus', 28)}</span><b>Lade deine Lieblingssongs hoch</b>Klick hier oder zieh MP3-Dateien einfach in dieses Fenster.</button>`;
+    else if (view.type === 'fav')
+      rows.innerHTML = `<p class="note">Noch keine Lieblingssongs.<br>Tippe bei einem Song auf das ♡, um ihn hier zu sammeln.</p>`;
     else if (view.type === 'pl')
       rows.innerHTML = `<p class="note">Diese Playlist ist noch leer.<br>Geh zu <b>Alle Songs</b> und tippe bei einem Song auf ··· → zur Playlist hinzufügen.</p>`;
     else rows.innerHTML = `<p class="note">Nichts gefunden für «${esc(query)}».</p>`;
@@ -822,6 +954,7 @@ function renderRows(){
       ${art(s)}
       <div style="min-width:0"><div class="t">${esc(s.title)}</div><div class="a">${haveFile.has(s.id) ? '' : `<span class="cloud" title="In der Cloud – wird beim Abspielen geladen">${svg('cloud', 13)}</span>`}${esc(s.artist)}</div></div>
       <span class="album">${esc(s.album)}</span>
+      <button class="fav ${s.fav ? 'on' : ''}" data-fav="${s.id}" aria-label="${s.fav ? 'Aus Lieblingssongs entfernen' : 'Zu Lieblingssongs'}">${svg(s.fav ? 'heartfill' : 'heart', 17)}</button>
       <span class="dur">${fmt(s.duration)}</span>
       <button class="more" data-more="${s.id}" aria-label="Optionen für ${esc(s.title)}">${svg('dots', 20)}</button>
     </div>`;
@@ -850,7 +983,16 @@ function openMenu(anchor, items){
   m.style.top = (r.bottom + mh + 8 > innerHeight ? Math.max(8, r.top - mh - 4) : r.bottom + 4) + 'px';
 }
 function songMenu(btn, id){
-  const items = [{ head: 'Zu Playlist hinzufügen' }];
+  const s = songMap.get(id);
+  const items = [
+    { label: 'Als Nächstes spielen', icon: 'queue', run: () => playNext(id) },
+    { label: s.fav ? 'Aus Lieblingssongs entfernen' : 'Zu Lieblingssongs', icon: s.fav ? 'heartfill' : 'heart', run: () => toggleFav(id) },
+    { label: 'Titel & Interpret ändern', icon: 'edit', run: () => editSong(id) },
+    { label: s.cover ? 'Bild ändern' : 'Bild hinzufügen', icon: 'image', run: () => setSongImage(id) },
+    ...(s.cover ? [{ label: 'Bild entfernen', icon: 'minus', run: () => removeSongImage(id) }] : []),
+    ...(!haveFile.has(id) && cloudOn() ? [{ label: 'Offline speichern', icon: 'download', run: () => download(id).then(r => toast(r ? 'Offline gespeichert ✓' : 'Laden fehlgeschlagen')) }] : []),
+    { sep: true }, { head: 'Zu Playlist hinzufügen' },
+  ];
   playlists.forEach(p => {
     const has = p.songIds.includes(id);
     items.push({ label: p.name, icon: has ? 'check' : 'list', disabled: has, run: () => addToPlaylist(p, id) });
@@ -880,6 +1022,9 @@ document.addEventListener('click', e => {
   const c = sel => t.closest(sel);
   let el;
   if ((el = c('[data-more]'))) { e.stopPropagation(); return songMenu(el, el.dataset.more); }
+  if ((el = c('[data-fav]'))) { e.stopPropagation(); return toggleFav(el.dataset.fav); }
+  if (c('.js-favcur')) return toggleFav(state.current);
+  if ((el = c('.js-sleep'))) return sleepMenu(el);
   if ((el = c('.row'))) {
     const ids = currentList().map(s => s.id), id = el.dataset.id;
     if (id === state.current) return togglePlay();
@@ -898,7 +1043,7 @@ document.addEventListener('click', e => {
     return startPlay(currentList().map(s => s.id), null, viewKey());
   }
   if ((el = c('.js-plimg'))) return playlistImageMenu(el, playlists.find(p => p.id === view.id));
-  if (c('.js-sync')) return setupSync();
+  if ((el = c('.js-sync'))) return cloudOn() ? syncMenu(el) : setupSync();
   if (c('.js-rename')) return renamePlaylist(playlists.find(p => p.id === view.id));
   if (c('.js-delpl')) return deletePlaylist(playlists.find(p => p.id === view.id));
   if (c('.js-play')) return togglePlay();
@@ -949,7 +1094,8 @@ async function api(path, opt = {}){
 }
 const putJSON = (path, data) => api(path, { method: 'PUT', body: JSON.stringify(data), headers: { 'Content-Type': 'application/json' } });
 const putBlob = (path, blob) => api(path, { method: 'PUT', body: blob, headers: { 'Content-Type': blob.type || 'application/octet-stream' } });
-const songMeta = s => ({ title: s.title, artist: s.artist, album: s.album, duration: s.duration, added: s.added, hasCover: !!s.cover });
+const songMeta = s => ({ title: s.title, artist: s.artist, album: s.album, duration: s.duration, added: s.added, hasCover: !!s.cover,
+  fav: !!s.fav, coverV: s.coverV || 0, updated: s.updated || s.added });
 const plMeta = p => ({ name: p.name, songIds: p.songIds, created: p.created, updated: p.updated || p.created, imageV: p.image ? p.imageV : 0 });
 
 function setSync(st){
@@ -969,7 +1115,17 @@ async function uploadSong(s){
   await putBlob('/blob/audio/' + s.id, f.blob);              // zuerst die Musik …
   if (s.cover) await putBlob('/blob/cover/' + s.id, s.cover);
   await putJSON('/item/songs/' + s.id, songMeta(s));          // … erst dann sehen die anderen Geräte den Song
-  s.synced = true; await put('songs', s);
+  s.synced = true; s.dirty = false; s.coverDirty = false; await put('songs', s);
+}
+async function pushSong(s){
+  if (s.coverDirty) {
+    if (s.cover) await putBlob('/blob/cover/' + s.id, s.cover);
+    else await api('/blob/cover/' + s.id, { method: 'DELETE' });
+  }
+  const v = s.updated;
+  await putJSON('/item/songs/' + s.id, songMeta(s));
+  s.coverDirty = false; if (s.updated === v) s.dirty = false;
+  await put('songs', s);
 }
 async function pushPlaylist(p){
   if (p.imgDirty && p.image) await putBlob('/blob/plimg/' + p.id, p.image);
@@ -1001,13 +1157,27 @@ async function sync(){
     }
     if (todo.length) toast('☁ Alles in der Cloud ✓');
 
+    // 1b) Songs, die hier geändert wurden (Bild, Titel, Herz) → hochladen
+    for (const s of songs.filter(s => s.synced && s.dirty && lib.songs[s.id])) { await pushSong(s); lib.songs[s.id] = songMeta(s); }
+
     // 2) Songs, die auf einem anderen Gerät gelöscht wurden → hier auch weg
     for (const s of songs.filter(s => s.synced && !lib.songs[s.id])) { await removeSongLocal(s.id); changed = true; }
 
     // 3) Neue Songs von anderen Geräten → anzeigen (Musik wird beim Abspielen geladen)
     for (const [id, m] of Object.entries(lib.songs)) {
-      if (songMap.has(id)) continue;
-      const s = { id, title: m.title, artist: m.artist, album: m.album || '', duration: m.duration || 0, added: m.added || Date.now(), cover: null, synced: true };
+      const ex = songMap.get(id);
+      if (ex) {   // Song gibt es schon → auf einem anderen Gerät geändert?
+        if (ex.dirty || (m.updated || 0) <= (ex.updated || 0)) continue;
+        if ((m.coverV || 0) !== (ex.coverV || 0)) {
+          const blob = m.hasCover ? await api('/blob/cover/' + id).then(r => r.blob()).catch(() => undefined) : null;
+          if (blob === undefined) continue;   // klappt beim nächsten Mal
+          ex.cover = blob; ex.coverV = m.coverV || 0; dropCoverURL(id);
+        }
+        Object.assign(ex, { title: m.title, artist: m.artist, album: m.album || '', fav: !!m.fav, updated: m.updated });
+        await put('songs', ex); changed = true; continue;
+      }
+      const s = { id, title: m.title, artist: m.artist, album: m.album || '', duration: m.duration || 0, added: m.added || Date.now(), cover: null, synced: true,
+                  fav: !!m.fav, coverV: m.coverV || 0, updated: m.updated || 0 };
       if (m.hasCover) s.cover = await api('/blob/cover/' + id).then(r => r.blob()).catch(() => null);
       await put('songs', s); songs.push(s); songMap.set(id, s); changed = true;
     }
@@ -1042,6 +1212,24 @@ async function sync(){
     syncing = false;
     if (syncAgain) { syncAgain = false; setTimeout(sync, 0); }
   }
+}
+function syncMenu(btn){
+  const missing = songs.filter(s => !haveFile.has(s.id)).length;
+  openMenu(btn, [
+    { head: 'Sync ist eingeschaltet ✓' },
+    { label: 'Jetzt synchronisieren', icon: 'cloud', run: () => { toast('Synchronisiere …'); sync().then(() => toast('Alles synchronisiert ✓')); } },
+    { label: missing ? `Alle offline speichern (${songsN(missing)})` : 'Alle Songs sind offline da ✓', icon: 'download', disabled: !missing, run: downloadAll },
+    { sep: true },
+    { label: 'Sync auf diesem Gerät ausschalten', icon: 'cloudoff', danger: true, run: () => {
+      if (!confirm('Sync ausschalten? Deine Songs bleiben auf diesem Gerät.')) return;
+      pw = ''; localStorage.removeItem('tonbox-pw'); setSync('off');
+    } },
+  ]);
+}
+async function downloadAll(){
+  const todo = songs.filter(s => !haveFile.has(s.id)); let n = 0, fail = 0;
+  for (const s of todo) { toast(`⬇ Song ${++n} von ${todo.length} wird geladen …`); if (!(await download(s.id))) fail++; }
+  toast(fail ? `${songsN(fail)} konnten nicht geladen werden` : 'Alle Songs offline gespeichert ✓');
 }
 async function setupSync(){
   if (!API) return toast('Sync geht nur in der Online-Version von Tonbox');
@@ -1081,7 +1269,7 @@ $$('[data-ico]').forEach(el => el.innerHTML = svg(el.dataset.ico, el.dataset.siz
   } catch (e) {
     toast('Speicher nicht verfügbar – bitte nicht im privaten Fenster öffnen');
   }
-  rebuild(); render(); setSync('ok'); sync();
+  rebuild(); render(); restoreSession(); updateSleep(); setSync('ok'); sync();
   if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js");
 })();
 </script>
