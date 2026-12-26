@@ -183,6 +183,18 @@ dialog input:focus{border-color:#fff}
 .drop{position:fixed;inset:0;z-index:80;background:rgba(30,215,96,.18);border:4px dashed var(--accent);display:none;place-items:center;font-size:26px;font-weight:800;pointer-events:none}
 .drop.show{display:grid}
 .tabs{display:none}
+.dlg-hint{color:var(--muted);font-size:14px;line-height:1.45;margin:-6px 0 14px}
+.dlg-hint:empty{display:none}
+.sync-side{display:flex;align-items:center;gap:10px;margin:4px 16px 0;padding:10px 12px;border-radius:8px;color:var(--muted);font-size:14px;font-weight:600;text-align:left}
+.sync-side:hover{background:var(--hover);color:#fff}
+.sync-ok{color:var(--accent)}
+.sync-busy svg{animation:pulse 1s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.35}}
+.cloud{display:inline-block;vertical-align:-2px;margin-right:5px;opacity:.7}
+.hero-art.pick{position:relative;cursor:pointer;padding:0}
+.hero-art.pick::after{content:"Bild wählen";position:absolute;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.55);font-weight:700;font-size:15px;opacity:0;transition:opacity .15s}
+.hero-art.pick:hover::after,.hero-art.pick:focus-visible::after{opacity:1}
+.art img,.hero-art img,.pl-item img{object-fit:cover;width:100%;height:100%;display:block}
 
 /* ---------- Handy ---------- */
 @media (max-width:760px){
@@ -223,6 +235,7 @@ dialog input:focus{border-color:#fff}
   <button class="nav-item" data-view="playlists"><span data-ico="list"></span>Alle Playlists</button>
   <div class="lib-head"><span>Deine Playlists</span><button class="js-newpl" aria-label="Neue Playlist" data-ico="plus" data-size="18"></button></div>
   <div class="pl-list" id="plList"></div>
+  <button class="sync-side js-sync"><span class="js-syncico"></span><span class="js-synctext">Sync einrichten</span></button>
   <button class="upload-side js-upload"><span data-ico="plus" data-size="18"></span>Songs hinzufügen</button>
 </aside>
 
@@ -256,6 +269,7 @@ dialog input:focus{border-color:#fff}
   <button data-view="all"><span data-ico="note"></span>Songs</button>
   <button data-view="playlists"><span data-ico="list"></span>Playlists</button>
   <button class="js-upload"><span data-ico="plus"></span>Hinzufügen</button>
+  <button class="js-sync"><span class="js-syncico"></span>Sync</button>
 </nav>
 
 <section class="np" id="np" hidden>
@@ -275,12 +289,14 @@ dialog input:focus{border-color:#fff}
 <dialog id="dlg">
   <form id="dlgForm">
     <h3 id="dlgTitle"></h3>
+    <p id="dlgHint" class="dlg-hint"></p>
     <input id="dlgInput" maxlength="60" autocomplete="off" placeholder="Name">
     <div class="dlg-btns"><button type="button" class="ghost" id="dlgCancel">Abbrechen</button><button type="submit" class="primary">Speichern</button></div>
   </form>
 </dialog>
 
 <input type="file" id="file" accept="audio/*,.mp3,.m4a,.aac,.wav,.flac,.ogg,.opus" multiple hidden>
+<input type="file" id="imgFile" accept="image/*" hidden>
 <div class="toast" id="toast"></div>
 <div class="drop" id="drop">Loslassen zum Hinzufügen 🎵</div>
 
@@ -314,6 +330,10 @@ const I = {
   trash:'<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>',
   check:'<path d="M20 6 9 17l-5-5"/>',
   minus:'<path d="M5 12h14"/>',
+  cloud:'<path d="M17.5 19a4.5 4.5 0 1 0-1.4-8.8A6 6 0 0 0 4.5 12.5 3.5 3.5 0 0 0 6 19z"/>',
+  cloudok:'<path d="M17.5 19a4.5 4.5 0 1 0-1.4-8.8A6 6 0 0 0 4.5 12.5 3.5 3.5 0 0 0 6 19z"/><path d="m9 14.5 2 2 4-4"/>',
+  cloudoff:'<path d="M17.5 19a4.5 4.5 0 1 0-1.4-8.8A6 6 0 0 0 4.5 12.5 3.5 3.5 0 0 0 6 19z"/><path d="M3 3l18 18"/>',
+  image:'<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/>',
 };
 const svg = (n, s = 24) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n]}</svg>`;
 
@@ -361,7 +381,13 @@ function art(s, cls = 'thumb', size = 20){
   if (u) return `<img class="${cls}" src="${u}" alt="">`;
   return `<div class="${cls} ph" style="--h:${hue(s ? s.title : 'x')}">${svg('note', size)}</div>`;
 }
+const plURLs = new Map();
 function playlistArt(pl, size = 64){
+  if (pl.image) {
+    const key = pl.id + ':' + pl.imageV;
+    if (!plURLs.has(key)) plURLs.set(key, URL.createObjectURL(pl.image));
+    return `<img src="${plURLs.get(key)}" alt="">`;
+  }
   const first = pl.songIds.map(id => songMap.get(id)).find(s => s && s.cover);
   if (first) return `<img src="${coverURL(first)}" alt="" style="object-fit:cover">`;
   return `<div class="ph letter" style="--h:${hue(pl.name)};font-size:${size}px">${esc(pl.name.trim()[0] || '♪').toUpperCase()}</div>`;
@@ -445,13 +471,14 @@ async function importFiles(list){
     try {
       await put('files', { id: song.id, blob: f });
       await put('songs', song);
-      songs.push(song);
+      songs.push(song); haveFile.add(song.id);
     } catch (e) {
       toast('Speicher voll – nicht alle Songs passen rein'); break;
     }
   }
   rebuild(); render();
   toast(files.length === 1 ? 'Song hinzugefügt ✓' : `${files.length} Songs hinzugefügt ✓`);
+  sync();   // neue Songs gleich in die Cloud laden
 }
 
 // ---------- Playlists ----------
@@ -459,32 +486,83 @@ async function newPlaylist(withSong){
   const name = await ask('Neue Playlist');
   if (!name) return null;
   const pl = { id: uid(), name, songIds: withSong ? [withSong] : [], created: Date.now() };
-  await put('playlists', pl); playlists.push(pl); rebuild();
+  playlists.push(pl); await savePl(pl); rebuild();
   if (!withSong) view = { type: 'pl', id: pl.id };
   render(); toast(withSong ? `Zu «${name}» hinzugefügt` : 'Playlist erstellt');
   return pl;
 }
 async function addToPlaylist(pl, id){
   if (pl.songIds.includes(id)) return;
-  pl.songIds.push(id); await put('playlists', pl); render(); toast(`Zu «${pl.name}» hinzugefügt`);
+  pl.songIds.push(id); await savePl(pl); render(); toast(`Zu «${pl.name}» hinzugefügt`);
 }
 async function removeFromPlaylist(pl, id){
-  pl.songIds = pl.songIds.filter(x => x !== id); await put('playlists', pl); render();
+  pl.songIds = pl.songIds.filter(x => x !== id); await savePl(pl); render();
 }
 async function renamePlaylist(pl){
   const name = await ask('Playlist umbenennen', pl.name);
   if (!name) return;
-  pl.name = name; await put('playlists', pl); render();
+  pl.name = name; await savePl(pl); render();
+}
+// Speichert eine Playlist hier und (wenn Sync an ist) sofort auch in der Cloud
+async function savePl(pl){
+  pl.updated = Date.now(); pl.dirty = true;
+  await put('playlists', pl);
+  if (cloudOn()) pushPlaylist(pl).then(() => setSync('ok')).catch(() => setSync('err'));
+}
+// Bild für eine Playlist: wird quadratisch zugeschnitten und verkleinert
+function pickImage(){
+  return new Promise(res => {
+    const inp = $('#imgFile');
+    inp.onchange = () => { res(inp.files[0] || null); inp.value = ''; };
+    inp.click();
+  });
+}
+async function squareImage(file, size = 600){
+  const img = await createImageBitmap(file);
+  const s = Math.min(img.width, img.height), out = Math.min(size, s);
+  const c = document.createElement('canvas'); c.width = c.height = out;
+  c.getContext('2d').drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, out, out);
+  return new Promise(res => c.toBlob(res, 'image/jpeg', 0.85));
+}
+async function setPlaylistImage(pl){
+  const f = await pickImage();
+  if (!f) return;
+  try { pl.image = await squareImage(f); }
+  catch (e) { return toast('Dieses Bild kann ich nicht öffnen'); }
+  pl.imageV = Date.now(); pl.imgDirty = true;
+  await savePl(pl); render(); toast('Bild gespeichert ✓');
+}
+async function removePlaylistImage(pl){
+  pl.image = null; pl.imageV = 0; pl.imgDirty = false;
+  await savePl(pl); render();
+}
+function playlistImageMenu(btn, pl){
+  if (!pl.image) return setPlaylistImage(pl);
+  openMenu(btn, [
+    { label: 'Anderes Bild wählen', icon: 'image', run: () => setPlaylistImage(pl) },
+    { label: 'Bild entfernen', icon: 'trash', danger: true, run: () => removePlaylistImage(pl) },
+  ]);
 }
 async function deletePlaylist(pl){
   if (!confirm(`Playlist «${pl.name}» löschen? (Die Songs bleiben erhalten.)`)) return;
+  if (cloudOn() && pl.synced) {
+    try { await api('/item/playlists/' + pl.id, { method: 'DELETE' }); }
+    catch (e) { return toast('Keine Verbindung – versuch es nochmals'); }
+  }
   await del('playlists', pl.id);
   playlists = playlists.filter(p => p !== pl); view = { type: 'playlists' }; render();
 }
 async function deleteSong(id){
   const s = songMap.get(id);
-  if (!confirm(`«${s.title}» ganz löschen?`)) return;
-  await del('songs', id); await del('files', id);
+  if (!confirm(`«${s.title}» ganz löschen?${cloudOn() ? ' (Auch auf deinen anderen Geräten.)' : ''}`)) return;
+  if (cloudOn() && s.synced) {
+    try { await api('/item/songs/' + id, { method: 'DELETE' }); }
+    catch (e) { return toast('Keine Verbindung – versuch es nochmals'); }
+  }
+  await removeSongLocal(id);
+}
+async function removeSongLocal(id){
+  await del('songs', id); await del('files', id); haveFile.delete(id);
   songs = songs.filter(x => x.id !== id);
   for (const pl of playlists) if (pl.songIds.includes(id)) { pl.songIds = pl.songIds.filter(x => x !== id); await put('playlists', pl); }
   if (coverURLs.has(id)) { URL.revokeObjectURL(coverURLs.get(id)); coverURLs.delete(id); }
@@ -516,14 +594,39 @@ function startPlay(ids, startId, ctx){
 }
 async function loadAndPlay(){
   const id = state.queue[state.pos];
-  const rec = id && await get('files', id);
-  if (!rec) return;
+  if (!id) return;
+  const ticket = ++loadTicket;
+  let rec = await get('files', id);
+  if (!rec) {
+    // Song liegt nur in der Cloud → jetzt herunterladen (danach ist er auch offline da)
+    if (!cloudOn()) return toast('Dieser Song ist nicht auf diesem Gerät');
+    toast('Song wird geladen …');
+    rec = await download(id);
+    if (!rec) return toast('Laden fehlgeschlagen – bist du online?');
+    if (ticket !== loadTicket) return;   // inzwischen anderen Song gewählt
+  }
   if (fileURL) URL.revokeObjectURL(fileURL);
   fileURL = URL.createObjectURL(rec.blob);
   audio.src = fileURL;
   state.current = id;
   audio.play().catch(() => {});
   updatePlayer(); renderRows(); setMediaSession();
+  const nextId = state.queue[state.pos + 1];
+  if (nextId && !haveFile.has(nextId) && cloudOn()) download(nextId);   // nächsten Song schon vorladen
+}
+let loadTicket = 0;
+const downloading = new Map();
+function download(id){
+  if (!downloading.has(id)) downloading.set(id, (async () => {
+    try {
+      const blob = await (await api('/blob/audio/' + id)).blob();
+      const rec = { id, blob };
+      await put('files', rec); haveFile.add(id); renderRows();
+      return rec;
+    } catch (e) { return null; }
+    finally { downloading.delete(id); }
+  })());
+  return downloading.get(id);
 }
 function togglePlay(){
   if (!state.current) { const all = sortedAll().map(s => s.id); return startPlay(all, null, 'all'); }
@@ -681,7 +784,8 @@ function renderMain(){
   m.style.setProperty('--h', h);
   m.innerHTML = `
     <header class="hero">
-      <div class="hero-art">${pl ? playlistArt(pl) : `<div class="ph" style="--h:140">${svg('note', 72)}</div>`}</div>
+      ${pl ? `<button class="hero-art pick js-plimg" aria-label="Bild für Playlist wählen">${playlistArt(pl)}</button>`
+           : `<div class="hero-art"><div class="ph" style="--h:140">${svg('note', 72)}</div></div>`}
       <div><p class="eyebrow">${pl ? 'Playlist' : 'Deine Musik'}</p><h1>${pl ? esc(pl.name) : 'Alle Songs'}</h1>
       <p class="meta">${full.length} Song${full.length === 1 ? '' : 's'}${full.length ? ', ' + totalTime(full) : ''}</p></div>
     </header>
@@ -689,7 +793,7 @@ function renderMain(){
       <div class="actions">
         <button class="big-play js-listplay" aria-label="Abspielen" ${full.length ? '' : 'disabled'}></button>
         <button class="ic js-listshuffle" aria-label="Zufällig abspielen">${svg('shuffle', 26)}</button>
-        ${pl ? `<button class="ic js-rename" aria-label="Umbenennen">${svg('edit', 22)}</button><button class="ic js-delpl" aria-label="Playlist löschen">${svg('trash', 22)}</button>`
+        ${pl ? `<button class="ic js-plimg" aria-label="Playlist-Bild">${svg('image', 22)}</button><button class="ic js-rename" aria-label="Umbenennen">${svg('edit', 22)}</button><button class="ic js-delpl" aria-label="Playlist löschen">${svg('trash', 22)}</button>`
              : `<button class="pill js-upload">${svg('plus', 16)}Songs</button>
                 ${songs.length ? `<label class="search">${svg('search', 18)}<input id="q" placeholder="Suchen …" value="${esc(query)}" autocomplete="off"></label>` : ''}`}
       </div>
@@ -716,7 +820,7 @@ function renderRows(){
     return `<div class="row ${on ? 'on' : ''}" data-id="${s.id}" role="button" tabindex="0">
       <span class="num">${on ? `<span class="eq ${paused ? 'paused' : ''}"><i></i><i></i><i></i></span>` : i + 1}</span>
       ${art(s)}
-      <div style="min-width:0"><div class="t">${esc(s.title)}</div><div class="a">${esc(s.artist)}</div></div>
+      <div style="min-width:0"><div class="t">${esc(s.title)}</div><div class="a">${haveFile.has(s.id) ? '' : `<span class="cloud" title="In der Cloud – wird beim Abspielen geladen">${svg('cloud', 13)}</span>`}${esc(s.artist)}</div></div>
       <span class="album">${esc(s.album)}</span>
       <span class="dur">${fmt(s.duration)}</span>
       <button class="more" data-more="${s.id}" aria-label="Optionen für ${esc(s.title)}">${svg('dots', 20)}</button>
@@ -756,10 +860,12 @@ function songMenu(btn, id){
   items.push({ label: 'Song löschen', icon: 'trash', danger: true, run: () => deleteSong(id) });
   openMenu(btn, items);
 }
-function ask(title, value = ''){
+function ask(title, value = '', opt = {}){
   return new Promise(res => {
     const d = $('#dlg'), inp = $('#dlgInput');
     $('#dlgTitle').textContent = title; inp.value = value; d.returnValue = '';
+    $('#dlgHint').textContent = opt.hint || '';
+    inp.type = opt.type || 'text'; inp.placeholder = opt.placeholder || 'Name';
     d.showModal(); inp.focus(); inp.select();
     d.onclose = () => res(d.returnValue === 'ok' && inp.value.trim() ? inp.value.trim() : null);
   });
@@ -791,6 +897,8 @@ document.addEventListener('click', e => {
     if (!state.shuffle) toggleShuffle();
     return startPlay(currentList().map(s => s.id), null, viewKey());
   }
+  if ((el = c('.js-plimg'))) return playlistImageMenu(el, playlists.find(p => p.id === view.id));
+  if (c('.js-sync')) return setupSync();
   if (c('.js-rename')) return renamePlaylist(playlists.find(p => p.id === view.id));
   if (c('.js-delpl')) return deletePlaylist(playlists.find(p => p.id === view.id));
   if (c('.js-play')) return togglePlay();
@@ -818,17 +926,162 @@ addEventListener('dragover', e => { if (hasFiles(e)) e.preventDefault(); });
 addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; $('#drop').classList.remove('show'); } });
 addEventListener('drop', e => { e.preventDefault(); dragDepth = 0; $('#drop').classList.remove('show'); if (e.dataTransfer.files.length) importFiles(e.dataTransfer.files); });
 
+// ---------- Cloud-Sync (Mac ⇄ Handy) ----------
+// Die Cloud ist das «Hauptregal». Jedes Gerät schaut alle 30 Sekunden nach,
+// ob es dort etwas Neues gibt, und lädt eigene neue Songs hoch.
+const haveFile = new Set();          // Songs, deren Musikdatei auf DIESEM Gerät liegt
+const API = (location.protocol === 'https:' || location.hostname === 'localhost') ? '/api' : null;
+let pw = localStorage.getItem('tonbox-pw') || '';
+let lastRev = +(localStorage.getItem('tonbox-rev') || 0);
+const cloudOn = () => !!(API && pw);
+
+async function api(path, opt = {}){
+  const r = await fetch(API + path, { ...opt, headers: { 'X-Passwort': encodeURIComponent(pw), ...(opt.headers || {}) } });
+  if (!r.ok) {
+    const e = new Error((await r.json().catch(() => ({}))).error || 'Fehler ' + r.status);
+    e.status = r.status; throw e;
+  }
+  if (path.startsWith('/item/')) {   // Versionsnummer merken, damit alte Antworten ignoriert werden
+    const d = await r.clone().json().catch(() => ({}));
+    if (d.rev > lastRev) { lastRev = d.rev; localStorage.setItem('tonbox-rev', lastRev); }
+  }
+  return r;
+}
+const putJSON = (path, data) => api(path, { method: 'PUT', body: JSON.stringify(data), headers: { 'Content-Type': 'application/json' } });
+const putBlob = (path, blob) => api(path, { method: 'PUT', body: blob, headers: { 'Content-Type': blob.type || 'application/octet-stream' } });
+const songMeta = s => ({ title: s.title, artist: s.artist, album: s.album, duration: s.duration, added: s.added, hasCover: !!s.cover });
+const plMeta = p => ({ name: p.name, songIds: p.songIds, created: p.created, updated: p.updated || p.created, imageV: p.image ? p.imageV : 0 });
+
+function setSync(st){
+  st = cloudOn() ? st : 'off';
+  const ico = { off: 'cloud', ok: 'cloudok', busy: 'cloud', err: 'cloudoff' }[st];
+  const txt = { off: 'Sync einrichten', ok: 'Synchronisiert', busy: 'Synchronisiere …', err: 'Offline – wartet' }[st];
+  $$('.js-syncico').forEach(e => { e.innerHTML = svg(ico, 22); e.className = 'js-syncico ' + (st === 'ok' ? 'sync-ok' : st === 'busy' ? 'sync-busy' : ''); });
+  $$('.js-synctext').forEach(e => e.textContent = txt);
+}
+async function uploadSong(s){
+  const f = await get('files', s.id);
+  if (!f) return;
+  if (f.blob.size > 25 * 1024 * 1024) {
+    s.tooBig = true; await put('songs', s);
+    return toast(`«${s.title}» ist zu gross für die Cloud (max. 25 MB)`);
+  }
+  await putBlob('/blob/audio/' + s.id, f.blob);              // zuerst die Musik …
+  if (s.cover) await putBlob('/blob/cover/' + s.id, s.cover);
+  await putJSON('/item/songs/' + s.id, songMeta(s));          // … erst dann sehen die anderen Geräte den Song
+  s.synced = true; await put('songs', s);
+}
+async function pushPlaylist(p){
+  if (p.imgDirty && p.image) await putBlob('/blob/plimg/' + p.id, p.image);
+  const v = p.updated;
+  await putJSON('/item/playlists/' + p.id, plMeta(p));
+  p.imgDirty = false; p.synced = true;
+  if (p.updated === v) p.dirty = false;   // wurde inzwischen wieder geändert → bleibt «dirty»
+  await put('playlists', p);
+}
+
+let syncing = false, syncAgain = false;
+async function sync(){
+  if (!cloudOn()) return;
+  if (syncing) { syncAgain = true; return; }
+  syncing = true;
+  try {
+    const lib = await (await api('/library')).json();
+    if (lib.rev < lastRev) return;   // veraltete Antwort vom Server → beim nächsten Mal
+    let changed = false;
+
+    // 1) Songs, die nur auf diesem Gerät sind → hochladen
+    const todo = songs.filter(s => !s.synced && !s.tooBig && !lib.songs[s.id]);
+    if (todo.length) setSync('busy');
+    let n = 0;
+    for (const s of todo) {
+      toast(`☁ Song ${++n} von ${todo.length} wird in die Cloud geladen …`);
+      await uploadSong(s);
+      if (s.synced) lib.songs[s.id] = songMeta(s);
+    }
+    if (todo.length) toast('☁ Alles in der Cloud ✓');
+
+    // 2) Songs, die auf einem anderen Gerät gelöscht wurden → hier auch weg
+    for (const s of songs.filter(s => s.synced && !lib.songs[s.id])) { await removeSongLocal(s.id); changed = true; }
+
+    // 3) Neue Songs von anderen Geräten → anzeigen (Musik wird beim Abspielen geladen)
+    for (const [id, m] of Object.entries(lib.songs)) {
+      if (songMap.has(id)) continue;
+      const s = { id, title: m.title, artist: m.artist, album: m.album || '', duration: m.duration || 0, added: m.added || Date.now(), cover: null, synced: true };
+      if (m.hasCover) s.cover = await api('/blob/cover/' + id).then(r => r.blob()).catch(() => null);
+      await put('songs', s); songs.push(s); songMap.set(id, s); changed = true;
+    }
+
+    // 4) Playlists: eigene Änderungen hoch, fremde Änderungen runter
+    for (const p of playlists.filter(p => p.dirty || !p.synced)) { await pushPlaylist(p); lib.playlists[p.id] = plMeta(p); }
+    for (const p of playlists.filter(p => p.synced && !lib.playlists[p.id])) {
+      await del('playlists', p.id); playlists = playlists.filter(x => x !== p);
+      if (view.type === 'pl' && view.id === p.id) view = { type: 'playlists' };
+      changed = true;
+    }
+    for (const [id, m] of Object.entries(lib.playlists)) {
+      let p = playlists.find(x => x.id === id);
+      const imgSame = p && (p.imageV || 0) === (m.imageV || 0);
+      if (p && (p.dirty || ((p.updated || 0) >= (m.updated || 0) && imgSame))) continue;
+      if (!p) { p = { id }; playlists.push(p); }
+      if (!imgSame) {
+        const blob = m.imageV ? await api('/blob/plimg/' + id).then(r => r.blob()).catch(() => null) : null;
+        if (blob || !m.imageV) { p.image = blob; p.imageV = m.imageV || 0; }
+      }
+      Object.assign(p, { name: m.name, songIds: m.songIds || [], created: m.created, updated: m.updated, synced: true, dirty: false, imgDirty: false });
+      await put('playlists', p); changed = true;
+    }
+
+    lastRev = Math.max(lastRev, lib.rev); localStorage.setItem('tonbox-rev', lastRev);
+    if (changed) { rebuild(); render(); }
+    setSync('ok');
+  } catch (e) {
+    if (e.status === 401) { pw = ''; localStorage.removeItem('tonbox-pw'); toast('Sync-Passwort stimmt nicht mehr – bitte neu einrichten'); }
+    setSync('err');
+  } finally {
+    syncing = false;
+    if (syncAgain) { syncAgain = false; setTimeout(sync, 0); }
+  }
+}
+async function setupSync(){
+  if (!API) return toast('Sync geht nur in der Online-Version von Tonbox');
+  if (pw) { toast('Sync ist eingeschaltet ✓'); return sync(); }
+  let st;
+  try { st = await (await fetch('/api/status')).json(); } catch (e) { return toast('Keine Verbindung zum Server'); }
+  const first = !st.setup;
+  const val = await ask(first ? 'Sync einrichten' : 'Sync-Passwort eingeben', '', {
+    type: 'password', placeholder: 'Passwort',
+    hint: first ? 'Leg ein Passwort fest (mind. 4 Zeichen). Damit kommst nur du an deine Musik. Auf dem Handy gibst du dann dasselbe Passwort ein.'
+                : 'Gib dasselbe Passwort ein wie auf deinem anderen Gerät.',
+  });
+  if (!val) return;
+  if (first) {
+    const r = await fetch('/api/setup', { method: 'POST', headers: { 'X-Passwort': encodeURIComponent(val) } }).catch(() => null);
+    if (!r || !r.ok) return toast((await r?.json().catch(() => null))?.error || 'Hat nicht geklappt');
+  }
+  pw = val;
+  try { await api('/library'); }
+  catch (e) { pw = ''; return toast(e.status === 401 ? 'Falsches Passwort' : 'Keine Verbindung'); }
+  localStorage.setItem('tonbox-pw', pw);
+  lastRev = 0; localStorage.setItem('tonbox-rev', 0);
+  toast('Sync ist eingeschaltet ✓'); setSync('ok'); sync();
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
+addEventListener('online', sync);
+setInterval(() => { if (!document.hidden) sync(); }, 30000);
+
 // ---------- Start ----------
 $$('[data-ico]').forEach(el => el.innerHTML = svg(el.dataset.ico, el.dataset.size || 22));
 (async () => {
   try {
     db = await openDB();
     [songs, playlists] = await Promise.all([getAll('songs'), getAll('playlists')]);
+    (await req(store('files').getAllKeys())).forEach(k => haveFile.add(k));
     navigator.storage?.persist?.();   // bittet den Browser, die Songs nie automatisch zu löschen
   } catch (e) {
     toast('Speicher nicht verfügbar – bitte nicht im privaten Fenster öffnen');
   }
-  rebuild(); render();
+  rebuild(); render(); setSync('ok'); sync();
   if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js");
 })();
 </script>
