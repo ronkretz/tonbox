@@ -451,7 +451,6 @@ async function importFiles(list){
     }
   }
   rebuild(); render();
-  if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js");
   toast(files.length === 1 ? 'Song hinzugefügt ✓' : `${files.length} Songs hinzugefügt ✓`);
 }
 
